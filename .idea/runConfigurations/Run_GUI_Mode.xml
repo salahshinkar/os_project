@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="2. Run GUI + Live Console (--gui)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="racing.Main" />
+    <module name="RoundRobinRacingGame" />
+    <option name="PROGRAM_PARAMETERS" value="--gui" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
