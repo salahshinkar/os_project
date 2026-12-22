@@ -12,21 +12,21 @@ import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Scanner;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * Main entry point for the CSE233 Round-Robin Racing Game.
+ * Entry point for the Round-Robin Racing Game.
  *
- * In all execution modes (GUI + Console, Interactive Console, and Automated Test Suite),
- * the {@code main} thread acts directly as the Round-Robin Scheduler, fulfilling
- * Section 2.C of the project specification.
+ * The main thread runs the Round-Robin scheduler directly in every mode
+ * (GUI + console, interactive console, default demo, and test suite).
  *
- * Supported CLI arguments (optional):
- *   --gui       Launch live Swing GUI + Console synchronization trace directly
- *   --console   Run default Console race directly (non-interactive quick run)
- *   --test      Run all 6 required verification test cases and exit
+ * Optional CLI flags:
+ *   --gui       Launch Swing GUI + console output
+ *   --console   Run default console race directly
+ *   --test      Run all 6 verification tests and exit
  *
  * @author Ahmed Abdalwahed (ID: 24102305)
  */
@@ -38,6 +38,9 @@ public class Main {
     private static final int[] DEFAULT_SPEEDS = {6, 7, 5, 8, 6, 7};
 
     public static void main(String[] args) {
+        // Keep ASCII digits (0-9) and avoid bidi reordering on Arabic Windows locales
+        Locale.setDefault(Locale.US);
+
         if (args.length > 0) {
             String flag = args[0].trim().toLowerCase();
             switch (flag) {
@@ -72,7 +75,7 @@ public class Main {
         System.out.println("   [1] Launch Graphical UI + Live Console Trace (Includes Bonus Extensions)");
         System.out.println("   [2] Run Interactive Console Race (Custom Cars, Finish Line & Time Quantum)");
         System.out.println("   [3] Run Quick Default Console Race (4 Cars, Finish=100, Quantum=2 steps)");
-        System.out.println("   [4] Run Automated Test Suite (All 6 Required Rubric Test Cases)");
+        System.out.println("   [4] Run Automated Test Suite (6 Required Test Cases)");
         System.out.print(" Enter choice [1-4] (default = 1): ");
 
         String line = scanner.hasNextLine() ? scanner.nextLine().trim() : "1";
@@ -172,9 +175,10 @@ public class Main {
     private static void runConfiguredConsoleRace(Scanner scanner) {
         int carCount = promptInt(scanner, "Enter number of cars (minimum 3, default = 4): ", 4, 3, 12);
         int finishDist = promptInt(scanner, "Enter finish-line distance in units (default = 100): ", 100, 20, 1000);
-        int quantum = promptInt(scanner,
-                "Enter Time Quantum in simulation steps (1 step = 100 ms, default = 2): ", 2, 1, 20);
         int stepDelay = promptInt(scanner, "Enter simulation step duration in ms (default = 100): ", 100, 0, 1000);
+        int quantum = promptInt(scanner,
+                String.format("Enter Time Quantum in simulation steps (1 step = %d ms, default = 2): ", stepDelay),
+                2, 1, 20);
 
         System.out.print("Enable Bonus Features (Weather Thread, Boost Zones, Obstacles)? [Y/n]: ");
         String bonusInput = scanner.hasNextLine() ? scanner.nextLine().trim().toLowerCase() : "y";
@@ -227,7 +231,7 @@ public class Main {
         state.addObserver(renderer);
 
         renderer.printInitialConfiguration(state.getAllCarSnapshots());
-        RoundRobinScheduler scheduler = new RoundRobinScheduler(state, 20261221L);
+        RoundRobinScheduler scheduler = new RoundRobinScheduler(state, 12345L);
         scheduler.runRace();
     }
 

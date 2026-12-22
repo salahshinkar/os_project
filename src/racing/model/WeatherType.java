@@ -1,7 +1,7 @@
 package racing.model;
 
 /**
- * Dynamic weather conditions (Bonus Feature) that affect car movement speed.
+ * Weather conditions and their speed multipliers (bonus feature).
  *
  * @author Salah Saber (ID: 24102100)
  */

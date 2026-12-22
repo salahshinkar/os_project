@@ -6,16 +6,11 @@ import racing.sync.SharedRaceState;
 import java.util.Random;
 
 /**
- * Represents a single racing car running on its own dedicated OS/JVM Thread.
+ * Runnable executed by each car thread.
+ * Waits for its turn from the scheduler, advances for up to timeQuantum steps
+ * (stopping early if it reaches the finish line), then yields control back.
  *
- * Thread Responsibilities:
- * 1. Block on its condition variable until the Round-Robin scheduler grants it a turn.
- * 2. Check if temporarily BLOCKED (e.g., recovering from an obstacle); if not, enter RUNNING state.
- * 3. Advance step-by-step for the allocated Time Quantum (measured in simulation steps).
- * 4. Stop advancing immediately if it reaches or passes the finish line, marking itself FINISHED.
- * 5. Yield control at the end of the time quantum and signal the Round-Robin scheduler.
- *
- * @author Mohamed Abdelrahman (ID: 24100448)
+ * @author Mahmoud Abdelrahman Ahmed (ID: 24100448)
  */
 public class CarTask implements Runnable {
 
@@ -37,7 +32,7 @@ public class CarTask implements Runnable {
 
         try {
             while (!Thread.currentThread().isInterrupted()) {
-                // Wait (without busy waiting) until the scheduler signals this car's turn
+                // Wait until the scheduler signals this car's turn
                 boolean turnGranted = raceState.waitForCarTurn(carIndex);
                 if (!turnGranted) {
                     break;

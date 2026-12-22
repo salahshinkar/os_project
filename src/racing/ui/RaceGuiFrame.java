@@ -35,22 +35,19 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.BlockingQueue;
 
 /**
- * Graphical User Interface (Bonus Extension) built with standard Java Swing.
- *
- * Keeps the Round-Robin scheduling behavior visually transparent:
- * - Displays the cyclic Round-Robin queue at the top, highlighting which car currently owns the turn
- *   and which cars are WAITING, BLOCKED, or FINISHED (skipped).
- * - Renders the live multi-lane track, boost zones, obstacle zones, dynamic weather badge,
- *   and a live scheduling log.
- * - Dispatches race start requests back to the {@code main} thread so the {@code main} thread
- *   itself always acts as the Round-Robin Scheduler.
+ * Swing GUI (bonus feature) showing the cyclic Round-Robin queue, multi-lane track,
+ * boost/obstacle zones, current weather, and event log. Race start commands are sent
+ * back to the main thread so scheduling stays on the main thread.
  *
  * @author Rana Kamal (ID: 24100545)
  */
 public class RaceGuiFrame extends JFrame implements RaceObserver {
+
+    private static final long serialVersionUID = 1L;
 
     public static class GuiCommand {
         public final boolean exitRequested;
@@ -138,14 +135,18 @@ public class RaceGuiFrame extends JFrame implements RaceObserver {
         eventLogArea.setForeground(new Color(229, 231, 235));
         JScrollPane logScroll = new JScrollPane(eventLogArea);
         logScroll.setBorder(BorderFactory.createTitledBorder("Live Round-Robin Scheduler & Synchronization Log"));
+        logScroll.setMinimumSize(new Dimension(400, 140));
+        trackCanvas.setMinimumSize(new Dimension(600, 320));
 
         JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, trackCanvas, logScroll);
         splitPane.setResizeWeight(0.68);
+        splitPane.setDividerLocation(420);
         splitPane.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
         add(splitPane, BorderLayout.CENTER);
 
         wireActions();
         pack();
+        splitPane.setDividerLocation(420);
         setLocationRelativeTo(null);
     }
 
@@ -180,7 +181,7 @@ public class RaceGuiFrame extends JFrame implements RaceObserver {
 
         // Row 2: Live Round-Robin metrics bar
         JPanel metricsPanel = new JPanel(new GridLayout(1, 5, 8, 4));
-        metricsPanel.setBorder(BorderFactory.createTitledBorder("Round-Robin Scheduler Telemetry (Main Thread)"));
+        metricsPanel.setBorder(BorderFactory.createTitledBorder("Scheduler Status (Main Thread)"));
         Font metricFont = new Font(Font.SANS_SERIF, Font.BOLD, 13);
         for (JLabel lbl : new JLabel[]{cycleLabel, turnLabel, activeCarLabel, quantumStepLabel, weatherLabel}) {
             lbl.setFont(metricFont);
@@ -400,6 +401,8 @@ public class RaceGuiFrame extends JFrame implements RaceObserver {
      */
     private class TrackCanvasPanel extends JPanel {
 
+        private static final long serialVersionUID = 1L;
+
         TrackCanvasPanel() {
             setBackground(new Color(15, 23, 42));
             setPreferredSize(new Dimension(960, 400));
@@ -432,7 +435,7 @@ public class RaceGuiFrame extends JFrame implements RaceObserver {
             int trackTop = 64;
             int trackBottom = height - 24;
             int leftMargin = 165;
-            int rightMargin = 95;
+            int rightMargin = 115;
             int trackWidth = Math.max(200, width - leftMargin - rightMargin);
             int laneCount = cars.size();
             int laneHeight = Math.max(42, (trackBottom - trackTop) / laneCount);
@@ -532,7 +535,7 @@ public class RaceGuiFrame extends JFrame implements RaceObserver {
                 // Right column: exact position & turns
                 g2.setColor(new Color(226, 232, 240));
                 g2.setFont(new Font(Font.MONOSPACED, Font.BOLD, 12));
-                g2.drawString(String.format("%3d/%d", car.getPosition(), finishDist), finishX + 12, y + laneHeight / 2 + 4);
+                g2.drawString(String.format(Locale.US, "%3d/%d", car.getPosition(), finishDist), finishX + 12, y + laneHeight / 2 + 4);
             }
 
             g2.dispose();

@@ -38,10 +38,10 @@ public class ConsoleRenderer implements RaceObserver {
         System.out.printf(" Time Quantum          : %d simulation step(s) per turn (%d ms/step = %d ms slice)%n",
                 config.getTimeQuantum(), config.getStepDelayMs(), config.getTotalQuantumMillis());
         System.out.printf(" Synchronization       : Fair ReentrantLock (Mutex) + Per-Car Condition Variables%n");
-        System.out.printf(" Bonus Extensions      : %s%n",
+        System.out.printf(" Bonus Features        : %s%n",
                 config.isBonusFeaturesEnabled()
                         ? "ENABLED (Weather Thread, Boost Zones, Obstacles, Random Events)"
-                        : "DISABLED (Core Deterministic Mode)");
+                        : "DISABLED (Core Mode)");
 
         if (config.isBonusFeaturesEnabled() && !config.getTrackZones().isEmpty()) {
             System.out.println(" Track Special Zones   :");

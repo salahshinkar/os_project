@@ -15,17 +15,11 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * Central shared race monitor managing all shared race data and thread synchronization.
- *
- * Synchronization Design:
- * - A fair {@link ReentrantLock} (Mutex) protects all shared variables (car positions,
- *   car statuses, active turn index, cycle/turn counters, weather state, and finishing order).
- * - Per-car {@link Condition} variables ({@code carTurnConditions[i]}) block waiting car threads
- *   with zero busy waiting until the Round-Robin scheduler signals their specific turn.
- * - {@code turnCompleteCondition} blocks the Round-Robin scheduler thread while the active car
- *   executes its allocated time quantum, waking the scheduler once the car yields control.
- * - {@code weatherWakeCondition} allows the bonus WeatherUpdateThread to sleep/wait cleanly
- *   and wake immediately when the race concludes.
+ * Shared race state monitor protecting race data with a fair ReentrantLock
+ * and coordinating threads with Condition variables:
+ * - carTurnConditions[i]: blocks each car until its turn is granted
+ * - turnCompleteCondition: blocks the scheduler until the active turn ends
+ * - weatherWakeCondition: pauses WeatherThread between updates and wakes on stop/finish
  *
  * @author Ahmed Elsayed Elsayed (ID: 24100483)
  */
@@ -178,7 +172,7 @@ public class SharedRaceState {
             return TurnGrantResult.SKIPPED_FINISHED;
         }
 
-        // Notify observers of turn grant before waking the car thread so logs stay strictly chronological
+        // Notify observers before waking the car thread so logs stay in order
         for (RaceObserver obs : observers) {
             obs.onTurnGranted(cycleNumber, turnNum, activeSnapshot, allSnapshots, weatherSnap);
         }
@@ -215,10 +209,9 @@ public class SharedRaceState {
     }
 
     /**
-     * Called by a Car thread to block (without busy waiting) until the scheduler grants it a turn
-     * or the race ends.
+     * Blocks a car thread until the scheduler grants it a turn or the race ends.
      *
-     * @return true if a turn was granted to this car; false if the car/race is finished or stopped.
+     * @return true if this car got a turn; false if it finished or the race stopped.
      */
     public boolean waitForCarTurn(int carIndex) throws InterruptedException {
         mutex.lock();
@@ -348,10 +341,12 @@ public class SharedRaceState {
 
             int newPosition = oldPosition + delta;
 
-            // Check track zones (Boost Zones & Obstacles) entered during this step
+            // Check track zones entered or crossed during this step (prevents fast cars skipping narrow zones)
             if (config.isBonusFeaturesEnabled()) {
                 for (TrackZone zone : config.getTrackZones()) {
-                    boolean enteredZone = !zone.contains(oldPosition) && zone.contains(newPosition);
+                    boolean enteredZone = !zone.contains(oldPosition)
+                            && oldPosition < zone.getEndPos()
+                            && newPosition >= zone.getStartPos();
                     if (enteredZone) {
                         if (zone.getType() == TrackZone.ZoneType.BOOST) {
                             boostTurnsRemaining[carIndex] = Math.max(boostTurnsRemaining[carIndex], 2);
@@ -472,7 +467,7 @@ public class SharedRaceState {
             mutex.unlock();
         }
 
-        // Notify observers before signaling scheduler so console/UI logs stay strictly ordered per turn
+        // Notify observers before signaling the scheduler so turn output stays in order
         for (RaceObserver obs : observers) {
             obs.onTurnCompleted(cycleSnap, turnSnap, carAfterSnap, allSnaps, weatherSnap);
         }

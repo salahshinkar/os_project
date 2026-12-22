@@ -4,7 +4,7 @@ package racing.model;
  * Thread-safe immutable snapshot of a single car's state at a point in time,
  * used by the Console Renderer, Swing GUI, and Verification Test Suite.
  *
- * @author Mohamed Abdelrahman (ID: 24100448)
+ * @author Mahmoud Abdelrahman Ahmed (ID: 24100448)
  */
 public class CarSnapshot {
     private final int id;

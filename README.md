@@ -1,124 +1,112 @@
 # Round-Robin Racing Game (CSE233 - Operating Systems)
 
-A multithreaded racing simulation in Java where each racing car runs on its own dedicated thread and the `main` thread acts as a **Round-Robin Scheduler**, allocating configurable time slices (Time Quantum) in cyclic order using explicit mutex locks and condition variables.
+A multithreaded racing simulation in Java where each car runs in its own thread and the `main` thread acts as a Round-Robin scheduler. Each unfinished car gets a configurable time quantum in cyclic order, synchronized with a fair `ReentrantLock` and `Condition` variables.
 
----
+## Team Members & Responsibilities
 
-## Team Members & Assigned Responsibilities
-
-| Student Name | University ID | Assigned Module & Role | Owned Source Files |
+| Student Name | University ID | Assigned Role | Owned Files |
 | :--- | :---: | :--- | :--- |
-| **Ahmed Elsayed Elsayed** | `24100483` | Shared Memory Monitor & Mutex/Condition Synchronization | `SharedRaceState.java`, `RaceObserver.java` |
-| **Ahmed Abdalwahed** | `24102305` | Main-Thread Round-Robin Scheduler & Race Configuration | `RoundRobinScheduler.java`, `Main.java`, `RaceConfig.java` |
-| **Mohamed Abdelrahman** | `24100448` | Car Thread Lifecycle, State Machine & Movement Logic | `CarTask.java`, `CarStatus.java`, `CarSnapshot.java` |
-| **Salah Saber** | `24102100` | Concurrent Weather Thread, Boost Zones & Obstacles (Bonus) | `WeatherThread.java`, `WeatherType.java`, `TrackZone.java` |
-| **Rana Kamal** | `24100545` | Console Renderer, Java Swing GUI & 6-Case Verification Suite | `ConsoleRenderer.java`, `RaceGuiFrame.java`, `RaceTestSuite.java` |
+| Ahmed Elsayed Elsayed | `24100483` | Shared state monitor, mutex & condition variables | `SharedRaceState.java`, `RaceObserver.java` |
+| Ahmed Abdalwahed | `24102305` | Main-thread Round-Robin scheduler & race config | `RoundRobinScheduler.java`, `Main.java`, `RaceConfig.java` |
+| Mahmoud Abdelrahman Ahmed | `24100448` | Car thread loop, state machine & snapshots | `CarTask.java`, `CarStatus.java`, `CarSnapshot.java` |
+| Salah Saber | `24102100` | Weather thread, weather types & track zones (bonus) | `WeatherThread.java`, `WeatherType.java`, `TrackZone.java` |
+| Rana Kamal | `24100545` | Console output, Swing GUI & test suite | `ConsoleRenderer.java`, `RaceGuiFrame.java`, `RaceTestSuite.java` |
 
----
-
-## 1. Required Environment
-- **Java Development Kit (JDK)**: Java 17 or newer (compatible with Java 11 through Java 26; zero external libraries required).
-- **Recommended IDE**: IntelliJ IDEA (Community or Ultimate Edition).
-- **Operating System**: Windows, macOS, or Linux.
-
----
+## 1. Requirements
+- **JDK**: JDK 17 or newer (tested on Temurin JDK 17.0.15; uses only the Java standard library).
+- **IDE (optional)**: IntelliJ IDEA (run configurations are included in `.idea/`).
+- **OS**: Windows, macOS, or Linux.
 
 ## 2. Project Structure
 ```text
-RoundRobinRacingGame/
-├── RoundRobinRacingGame.iml              # IntelliJ IDEA module definition
-├── .idea/                                # Pre-configured IntelliJ Run Configurations
-├── README.md                             # Setup, compilation, and usage guide
-└── src/
-    └── racing/
-        ├── Main.java                     # Entry point & main-thread Round-Robin driver
-        ├── model/
-        │   ├── CarSnapshot.java          # Immutable thread-safe snapshot of car state
-        │   ├── CarStatus.java            # WAITING, RUNNING, FINISHED, BLOCKED states
-        │   ├── RaceConfig.java           # Finish distance, time quantum & track zones
-        │   ├── TrackZone.java            # Boost zones & obstacle zones (Bonus)
-        │   └── WeatherType.java          # CLEAR, RAIN, FOG speed modifiers (Bonus)
-        ├── sync/
-        │   ├── RaceObserver.java         # Event listener interface for Console & GUI
-        │   ├── RoundRobinScheduler.java  # Cyclic Round-Robin scheduler run by main thread
-        │   └── SharedRaceState.java      # ReentrantLock Mutex & Condition variables monitor
-        ├── threads/
-        │   ├── CarTask.java              # Car thread execution logic
-        │   └── WeatherThread.java        # Periodic weather update thread (Bonus)
-        ├── ui/
-        │   ├── ConsoleRenderer.java      # ASCII track visualization & standings tables
-        │   └── RaceGuiFrame.java         # Java Swing animated race track & RR queue UI (Bonus)
-        └── test/
-            └── RaceTestSuite.java        # Automated runner for all 6 rubric test cases
+os_project-2/
+  .idea/                              IntelliJ run configurations and project settings
+  RoundRobinRacingGame.iml            IntelliJ module file
+  README.md                           Build, run, and usage instructions
+  Report/
+    Round_Robin_Racing_Game_Report.pdf  Final project report (PDF)
+    short_report.md                     Markdown source of the report
+    testing_evidence.txt                Saved output from running --test
+  Screenshots/                        GUI and test-run screenshots
+  Recording/
+    Race_Demo.mp4                     Short demo recording of the race
+  src/racing/
+    Main.java                         Entry point and menu/CLI handling
+    model/
+      CarSnapshot.java                Immutable copy of a car's current state
+      CarStatus.java                  WAITING, RUNNING, FINISHED, BLOCKED
+      RaceConfig.java                 Distance, quantum, step delay, and track zones
+      TrackZone.java                  Boost and obstacle zone ranges
+      WeatherType.java                CLEAR, RAIN, and FOG multipliers
+    sync/
+      RaceObserver.java               Callback interface for Console and GUI
+      RoundRobinScheduler.java        Cyclic Round-Robin scheduler on the main thread
+      SharedRaceState.java            ReentrantLock + Condition variables monitor
+    threads/
+      CarTask.java                    Per-car thread execution loop
+      WeatherThread.java              Periodic weather updater (bonus)
+    ui/
+      ConsoleRenderer.java            ASCII track and standings printer
+      RaceGuiFrame.java               Swing track window and live log (bonus)
+    test/
+      RaceTestSuite.java              Automated runner for the 6 required test cases
 ```
 
----
+## 3. Running in IntelliJ IDEA
+1. Open IntelliJ IDEA and select **File -> Open...** on this project folder.
+2. Make sure a JDK 17+ SDK is selected under **File -> Project Structure -> Project -> SDK**.
+3. Pick one of the run configurations from the top-right dropdown:
+   - `1. Run Interactive Menu (Main)` — opens the 4-option console menu.
+   - `2. Run GUI + Live Console (--gui)` — opens the Swing window and prints the same trace to the console.
+   - `3. Run All 6 Verification Tests (--test)` — runs all 6 tests and prints pass/fail results.
 
-## 3. How to Open and Run in IntelliJ IDEA
-1. Open **IntelliJ IDEA**.
-2. Click **File -> Open...** and select the `RoundRobinRacingGame` folder.
-3. Verify a Project SDK is selected under **File -> Project Structure -> Project -> SDK** (e.g., JDK 17+).
-4. Use the Run Configuration dropdown in the top-right toolbar (or open `src/racing/Main.java` and click the green **Run** triangle):
-   - **`1. Run Interactive Menu (Main)`**: Displays an interactive 4-option menu in the console.
-   - **`2. Run GUI + Live Console (--gui)`**: Opens the graphical Swing race window while simultaneously printing the Round-Robin trace to the console.
-   - **`3. Run All 6 Verification Tests (--test)`**: Executes all 6 required rubric test cases and prints pass/fail evidence.
-
----
-
-## 4. How to Compile and Run via Command Line (Terminal / PowerShell)
-
-From inside the `RoundRobinRacingGame` directory:
+## 4. Compiling and Running from the Terminal
 
 ### Compile
+**Windows PowerShell:**
+```powershell
+javac -encoding UTF-8 -d out (Get-ChildItem -Recurse -Filter *.java src | ForEach-Object { $_.FullName })
+```
+
 **Linux / macOS / Git Bash:**
 ```bash
 mkdir -p out
 javac -encoding UTF-8 -d out $(find src -name "*.java")
 ```
 
-**Windows PowerShell:**
-```powershell
-javac -encoding UTF-8 -d out (Get-ChildItem -Recurse -Filter *.java src | ForEach-Object { $_.FullName })
-```
-
-### Run Modes
+### Run
 ```bash
-# 1. Interactive Menu (choose GUI, custom console setup, default race, or test suite)
+# Interactive menu (GUI, custom console race, default race, or tests)
 java -cp out racing.Main
 
-# 2. Launch Swing Graphical UI + Live Console Output directly
+# Swing GUI + live console trace
 java -cp out racing.Main --gui
 
-# 3. Run Default Console Race directly (non-interactive)
+# Default console race (4 cars, finish=100, quantum=2 steps, bonus on)
 java -cp out racing.Main --console
 
-# 4. Run Automated Verification Suite for all 6 required test cases
+# Automated verification tests (6 test cases)
 java -cp out racing.Main --test
 ```
 
----
+## 5. Controls & Input Format
 
-## 5. Controls and Input Format
+### Time Quantum Definition
+The time quantum `Q` is measured in **simulation steps**, where `1 step = stepDelayMs` milliseconds (default `100 ms` in custom console mode, `60 ms` in `--console`, and `130 ms` in the GUI). During a turn, the selected car executes up to `Q` steps before yielding back to the scheduler. If it reaches or passes the finish line mid-turn, it marks itself `FINISHED` and ends its turn immediately.
 
-### A. Time Quantum Measurement
-The **Time Quantum** ($Q$) is measured in **discrete Simulation Steps**:
-- `1 simulation step` = `stepDelayMs` milliseconds of execution time (default `100 ms` in interactive console, `130 ms` in GUI).
-- During a single granted Round-Robin turn, the active car executes up to $Q$ simulation steps before yielding control back to the scheduler.
-- If a car reaches or crosses the finish line mid-quantum (e.g., on step 1 of a 3-step quantum), it immediately marks itself `FINISHED` and yields the remainder of its slice.
+### Interactive Console Prompts (Menu Option 2)
+Press `Enter` at any prompt to keep the default value:
+1. Number of cars (`>= 3`, default `4`)
+2. Finish-line distance in units (default `100`)
+3. Step duration in ms (default `100`)
+4. Time quantum in simulation steps (default `2`)
+5. Bonus features enabled (`Y`/`N`, default `Y`)
+6. Custom car names and base speeds (`Y`/`N`, default `N`)
 
-### B. Interactive Console Input Format (Option `[2]` in Menu)
-Pressing `Enter` at any prompt accepts the default value shown in parentheses:
-1. **Number of cars**: Integer `>= 3` (e.g., `4`).
-2. **Finish-line distance**: Integer in distance units (e.g., `100`).
-3. **Time Quantum**: Integer simulation steps per turn (e.g., `2`).
-4. **Simulation step duration**: Milliseconds per step (e.g., `100`).
-5. **Enable Bonus Features**: `Y` or `N` (toggles `WeatherUpdateThread`, Boost Zones, Obstacles, and Random Events).
-6. **Customize individual cars**: `Y` or `N` (if `Y`, enter custom name and base speed in `units/step` for each car).
-
-### C. Graphical User Interface Controls (`--gui` or Option `[1]`)
-- **Cars Spinner**: Select between `3` and `6` car threads.
-- **Finish (units)**: Set track finish-line distance (`40` to `300` units).
-- **Time Quantum (steps)**: Adjust the Round-Robin time quantum (`1` to `10` steps).
-- **Step (ms)**: Adjust animation/simulation step speed (`20` to `500` ms).
-- **Bonus Checkbox**: Enable or disable dynamic weather, boost pads, and track hazards.
-- **Start Race / Stop Race Buttons**: Spawn car threads and start scheduling on the `main` thread, or safely interrupt and join all threads early.
+### GUI Controls (`--gui` or Menu Option 1)
+- **Cars**: `3` to `6` car threads.
+- **Finish (units)**: `40` to `300` units.
+- **Time Quantum (steps)**: `1` to `10` simulation steps.
+- **Step (ms)**: `20` to `500` ms per step.
+- **Bonus checkbox**: toggles `WeatherThread`, boost/obstacle zones, and random step-1 events.
+- **Start Race / Stop Race**: starts scheduling on the `main` thread, or stops the race and safely wakes and joins all threads.

@@ -1,9 +1,9 @@
 package racing.model;
 
 /**
- * Represents the execution state of a car thread during the race.
+ * Possible states of a car thread during the race.
  *
- * @author Mohamed Abdelrahman (ID: 24100448)
+ * @author Mahmoud Abdelrahman Ahmed (ID: 24100448)
  */
 public enum CarStatus {
     WAITING("WAITING"),

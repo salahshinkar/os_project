@@ -1,75 +1,82 @@
-# Round-Robin Racing Game – Short Project Report
+# Round-Robin Racing Game - Project Report
+
+**University:** Alamein International University - Faculty of Computer Science & Engineering  
+**Course:** CSE233 - Operating Systems  
+**Due Date:** 21/12/2026  
+
+## Team Members & Responsibilities
+
+| Student Name | University ID | Assigned Role | Owned Files |
+| :--- | :---: | :--- | :--- |
+| Ahmed Elsayed Elsayed | `24100483` | Shared state monitor, mutex & condition variables | `SharedRaceState.java`, `RaceObserver.java` |
+| Ahmed Abdalwahed | `24102305` | Main-thread Round-Robin scheduler & race config | `RoundRobinScheduler.java`, `Main.java`, `RaceConfig.java` |
+| Mahmoud Abdelrahman Ahmed | `24100448` | Car thread loop, state machine & snapshots | `CarTask.java`, `CarStatus.java`, `CarSnapshot.java` |
+| Salah Saber | `24102100` | Weather thread, weather types & track zones (bonus) | `WeatherThread.java`, `WeatherType.java`, `TrackZone.java` |
+| Rana Kamal | `24100545` | Console output, Swing GUI & test suite | `ConsoleRenderer.java`, `RaceGuiFrame.java`, `RaceTestSuite.java` |
 
 ## 1. Project Overview
 
-The Round-Robin Racing Game is a multithreaded Java simulation developed for the CSE233 Operating Systems project. Each racing car runs in its own thread, while the main thread acts as the Round-Robin scheduler. The scheduler gives each active car a fixed time quantum in cyclic order until all cars finish or the race is stopped.
+This project is a multithreaded Java racing simulation built for CSE233 (Operating Systems). Each racing car runs in its own thread, while the `main` thread acts as the Round-Robin scheduler. Cars move along a shared track toward a common finish line (default 100 units), taking turns of a fixed, user-configurable time quantum until every car finishes or the user stops the race.
 
-## 2. Thread Design
+When the first car reaches or crosses the finish line, it is declared the winner immediately, and the remaining cars continue racing in Round-Robin order so the program can print a complete finishing order.
 
-The project uses multiple threads to simulate the racing process:
+## 2. Thread Design & Responsibilities
 
-- **Main/Scheduler Thread:** Controls the scheduling cycle, selects the next eligible car, grants its turn, and waits until that car completes its time quantum.
-- **Car Threads:** Each car has a dedicated `CarTask` thread. A car waits until its turn is granted, performs its allowed movement steps, updates its state, and then yields control.
-- **Weather Thread (Bonus):** When bonus features are enabled, `WeatherThread` periodically updates weather conditions while the race is running.
+- **Main Thread (Scheduler):** Calls `RoundRobinScheduler.runRace()` in all modes (including GUI mode, where the Swing Event Dispatch Thread sends start commands over a `BlockingQueue<GuiCommand>`). It spawns the car threads (and `WeatherThread` if bonus features are enabled), cycles through cars, skips finished cars, grants turns, waits for each turn to finish, and calls `join()` on every spawned thread before returning.
+- **Car Threads (`CarTask`, named `CarThread-1` ... `CarThread-N`):** One thread per car. Each car blocks on its own `Condition` until granted a turn, checks if it is temporarily `BLOCKED`, advances up to `timeQuantum` simulation steps, marks itself `FINISHED` if it crosses the finish line, and signals the scheduler that its turn ended.
+- **Weather Thread (`WeatherThread`, named `WeatherUpdateThread`, bonus):** Runs periodically while the race is active. It waits on `weatherWakeCondition.awaitNanos(...)`, switches `currentWeather` between `CLEAR`, `RAIN`, and `FOG` under `mutex`, and notifies observers (`onWeatherChanged`). It does not signal sleeping car threads mid-cycle because that would break Round-Robin turn exclusivity; instead, each car picks up the updated weather multiplier safely under `mutex` on its next granted step.
 
-## 3. Round-Robin Scheduling
+## 3. Round-Robin Scheduling & Time Quantum
 
-The scheduler visits cars in cyclic order. Each selected car can execute up to the configured number of simulation steps (the Time Quantum) during one turn.
+The **Time Quantum** is measured in **discrete simulation steps**, where `1 step = stepDelayMs` milliseconds (default `100 ms` in custom console setup, `60 ms` in `--console`, and `130 ms` in the GUI).
 
-After completing its time quantum, the active car yields control to the scheduler. The scheduler then selects the next eligible car. Cars that have already finished are skipped in later cycles.
+In each cycle, the scheduler iterates `carIdx = 0 .. N-1`:
+1. If the race is finished or stopped, exit the loop.
+2. Call `tryGrantTurn(carIdx, cycle)`. If `statuses[carIdx] == FINISHED`, log a skip and immediately move to the next car.
+3. Otherwise set `activeCarIndex = carIdx`, `turnActive = true`, and call `carTurnConditions[carIdx].signal()`.
+4. Call `waitForTurnCompletion()`, which blocks on `turnCompleteCondition.await()` until the active car yields.
+5. The active car runs up to `timeQuantum` steps (stopping early if it reaches `finishLineDistance`), updates its status, and signals `turnCompleteCondition` (or broadcasts to all threads if the race just finished).
+6. After the loop ends, `joinAllThreads()` joins every car thread and the weather thread (up to 5s timeout each).
 
-This process continues until all cars finish or the race is stopped.
+## 4. Shared Variables & Synchronization
 
-## 4. Synchronization and Shared Data
+All shared mutable state lives inside `SharedRaceState`, protected by a single fair `ReentrantLock` (`mutex = new ReentrantLock(true)`). Every read or write of these fields happens inside `mutex.lock() ... finally { mutex.unlock(); }`:
 
-The `SharedRaceState` class acts as the central monitor responsible for managing shared race information.
+| Variable(s) | Purpose | Protection Mechanism |
+| :--- | :--- | :--- |
+| `carIds[]`, `carNames[]`, `baseSpeeds[]` | Per-car identity and base movement speed (units/step) | Initialized in constructor; read under `mutex` when building snapshots or stepping |
+| `positions[]`, `statuses[]`, `turnsTaken[]` | Current distance, state (`WAITING`, `RUNNING`, `FINISHED`, `BLOCKED`), and completed turns | Read/updated strictly under `mutex`; only `activeCarIndex` may advance while `turnActive == true` |
+| `currentCycle`, `totalTurnsGranted`, `activeCarIndex`, `turnActive` | Scheduler state and active turn ownership | Guarded by `mutex`; enforced by `verifyActiveTurnLocked(carIndex)` |
+| `raceFinished`, `raceStopped`, `winnerCarIndex`, `finishingOrder`, `grantedTurnHistory`, `synchronizationViolations` | Termination flags, winner, final ranking, turn history, and violation counter | Guarded by `mutex`; external readers receive immutable snapshots or defensive copies |
+| `currentWeather` | Active weather (`CLEAR` 100%, `RAIN` 75%, `FOG` 85%) | Updated by `WeatherThread` and read by car threads under `mutex` |
+| `boostTurnsRemaining[]`, `blockedTurnsRemaining[]`, `lastEvents[]` | Bonus buff/penalty counters and latest event message | Updated only by the active car under `mutex` |
+| `observers` | Registered Console/GUI listeners | `CopyOnWriteArrayList<RaceObserver>` (notified outside `mutex` using immutable `CarSnapshot` objects); `ConsoleRenderer` methods are `synchronized` |
 
-The main shared variables include:
+Three `Condition` objects attached to `mutex` prevent busy waiting:
+- `carTurnConditions[i]`: each car waits in a `while` loop until its turn is granted or the race ends.
+- `turnCompleteCondition`: the scheduler waits until `turnActive` becomes `false` or `raceStopped` becomes `true`.
+- `weatherWakeCondition`: `WeatherThread` sleeps with `awaitNanos(interval)` and wakes immediately when the race ends or stops.
 
-- **Car Information:** Car IDs, names, base speeds, positions, and statuses.
-- **Scheduling Information:** Current cycle, total turns granted, active car index, and turn status.
-- **Race Information:** Race completion status, stop status, winner index, and finishing order.
-- **Bonus Information:** Current weather, remaining boost turns, and blocked turns.
+## 5. Bonus Features & UI
 
-A fair `ReentrantLock` is used as a mutex to protect shared race data. Threads must acquire this lock before accessing or modifying protected variables, preventing unsafe simultaneous updates.
+- **Dynamic Weather & Weather Thread:** `CLEAR` (`1.00x`), `RAIN` (`0.75x`), and `FOG` (`0.85x`), updated periodically by `WeatherUpdateThread`.
+- **Track Zones (`TrackZone`):** Placed proportionally along the track when `finishDistance >= 40`:
+  - Boost zones (`Nitro Pad A`, `Turbo Strip B`): `+2` immediate units and `+2` bonus per step for 2 turns.
+  - Obstacle zones (`Oil Slick`, `Debris Hazard`): `-2` units on entry and a 50% random chance of losing the next turn (`BLOCKED`). Zone entry checks interval overlap so fast cars cannot skip over a narrow zone in one step.
+- **Random Individual Events:** On step 1 of a turn, a car has a 7% chance of a minor engine stutter (`-2` units) and a 7% chance of an overtake surge (`+3` units).
+- **Console & Swing GUI:** Console mode prints the initial configuration table, per-turn ASCII track, skip events, winner banner, and final standings. The Swing GUI displays a live cyclic Round-Robin queue strip (`RUNNING`, `WAITING`, `BLOCKED`, `SKIP(#rank)`), highlighted active lane, boost/hazard overlays, weather status, and a synchronized log. `Locale.US` is set at startup so numeric formatting stays consistent across locales.
 
-The project uses three types of condition variables:
+## 6. Testing & Verification
 
-- **Per-Car Conditions:** Each car thread waits on its own condition until the scheduler signals its turn.
-- **Turn-Completion Condition:** Allows the scheduler to wait until the active car finishes its time quantum.
-- **Weather Wake Condition:** Allows the weather thread to wait and wake when necessary, including when the race ends.
+The project compiles cleanly with `javac -Xlint:all` (0 errors, 0 warnings) on JDK 17. Running `java -cp out racing.Main --test` executes all 6 required test cases and saves the output in `Report/testing_evidence.txt`:
 
-Condition variables use `await()` and signaling methods to coordinate threads without busy waiting. The project also verifies that only the currently selected car can update its position during an active turn.
+| # | Test Case | What It Verifies | Result |
+| :---: | :--- | :--- | :---: |
+| 1 | Normal race | 3 cars strictly follow cyclic order `[1, 2, 3, 1, 2, 3, 1, 2, 3]` | PASS |
+| 2 | Different time quantum | `Q=1` gives 5.0 u/turn (6 turns/car, 18 total) vs `Q=3` giving 15.0 u/turn (2 turns/car) | PASS |
+| 3 | Car finishes early | Fast car finishes in Cycle 1 and is skipped in Cycles 2 and 3 (`[1, 2, 3, 2, 3, 2, 3]`) | PASS |
+| 4 | Simultaneous access | 5 car threads + `WeatherUpdateThread` finish with 0 turn-exclusivity violations and valid positions | PASS |
+| 5 | Race termination | Stops cleanly both on natural completion (3 turns) and on an external `stopRace()` call | PASS |
+| 6 | Thread cleanup | All 4 car threads and `WeatherUpdateThread` end in `TERMINATED` state (`isAlive == false`) | PASS |
 
-## 5. User Interface and Bonus Features
-
-The project provides both a console interface and a Java Swing graphical interface.
-
-Users can configure different race settings, including:
-
-- Number of cars.
-- Finish-line distance.
-- Time Quantum.
-- Simulation step duration.
-- Optional bonus features.
-
-The bonus features include dynamic weather conditions, boost zones, obstacles, and random events that affect car movement during the race.
-
-## 6. Testing
-
-The automated verification suite contains six test cases:
-
-1. **Normal Race:** Verifies that at least three cars follow the cyclic Round-Robin order.
-2. **Different Time Quantum:** Checks how changing the quantum affects the amount of progress per turn.
-3. **Car Finishes Early:** Verifies that a finished car is skipped in later scheduling cycles.
-4. **Simultaneous Access:** Checks that shared positions and race information are updated safely.
-5. **Race Termination:** Verifies that scheduling stops correctly when the race-ending condition is reached.
-6. **Thread Cleanup:** Verifies that created threads are joined or terminated safely.
-
-The project was compiled and the automated verification suite was executed successfully. The observed result was **6 out of 6 test cases passed**. The detailed test output is saved separately in `testing_evidence.txt`.
-
-## 7. Conclusion
-
-The Round-Robin Racing Game demonstrates important Operating Systems concepts, including multithreading, CPU scheduling, mutual exclusion, condition-variable coordination, and thread lifecycle management.
-
-Through this simulation, the project shows how multiple threads can work together safely while following a Round-Robin scheduling policy. The automated tests provide evidence of scheduling correctness, synchronization safety, race termination, and thread cleanup.
+**Summary:** 6 / 6 test cases passed. See `Report/testing_evidence.txt` for the complete captured console output and `Screenshots/` for visual evidence of the GUI and test runs.

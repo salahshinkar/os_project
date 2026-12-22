@@ -10,15 +10,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Automated verification suite executing all 6 required test cases specified
- * in Section 3 ("Testing Requirements") of the project specification:
- *
- * 1. Normal race            - At least 3 cars; verifies turns strictly follow cyclic Round-Robin order.
- * 2. Different time quantum - Compares progress per turn across two different time quantum values.
- * 3. Car finishes early     - Verifies a fast car that finishes early is skipped in later cycles.
- * 4. Simultaneous access    - Multiple car threads + weather thread; verifies zero race conditions.
- * 5. Race termination       - Verifies scheduling stops immediately when ending condition is met.
- * 6. Thread cleanup         - Verifies every created thread transitions to TERMINATED via join().
+ * Automated tests covering the 6 required test cases:
+ * 1. Normal race (cyclic Round-Robin turn order)
+ * 2. Different time quantum (progress per turn changes with quantum)
+ * 3. Car finishes early (skipped in later cycles)
+ * 4. Simultaneous access (shared positions and status updated safely)
+ * 5. Race termination (stops naturally and on explicit stop signal)
+ * 6. Thread cleanup (all threads joined and TERMINATED)
  *
  * @author Rana Kamal (ID: 24100545)
  */
@@ -90,7 +88,8 @@ public class RaceTestSuite {
         int turnsWithQ3 = q3State.getAllCarSnapshots().get(0).getTurnsTaken();
         double progressPerTurnQ3 = 30.0 / turnsWithQ3;
 
-        boolean ok = (turnsWithQ1 == 6) && (turnsWithQ3 == 2) && (progressPerTurnQ3 > progressPerTurnQ1);
+        boolean ok = (turnsWithQ1 == 6) && (q1State.getTotalTurnsGranted() == 18)
+                && (turnsWithQ3 == 2) && (progressPerTurnQ3 > progressPerTurnQ1);
         System.out.printf("  Quantum = 1 step  -> Progress/Turn: %.1f units | Turns needed per car: %d%n",
                 progressPerTurnQ1, turnsWithQ1);
         System.out.printf("  Quantum = 3 steps -> Progress/Turn: %.1f units | Turns needed per car: %d%n",

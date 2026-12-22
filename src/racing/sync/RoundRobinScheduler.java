@@ -9,16 +9,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Executes the Round-Robin Scheduling algorithm directly on the calling thread
- * (designed to be invoked by the {@code main} thread, per Section 2.C of the specification).
- *
- * Execution Flow:
- * 1. Spawns one Thread per racing car (and the optional WeatherUpdateThread if bonus is enabled).
- * 2. Iterates through cars in cyclic order (Car 1 -> Car 2 -> ... -> Car N -> Car 1 ...).
- * 3. Skips any car whose status is FINISHED.
- * 4. Signals the selected eligible car to run for exactly 1 Time Quantum, then awaits completion.
- * 5. Continues cycles until all cars finish (or the race is stopped).
- * 6. Joins all spawned threads cleanly and verifies thread termination.
+ * Runs the Round-Robin scheduler on the caller thread (main thread).
+ * Starts one thread per car (and WeatherThread when bonus is enabled),
+ * cycles through unfinished cars granting one time quantum each, and
+ * joins all spawned threads when the race finishes or is stopped.
  *
  * @author Ahmed Abdalwahed (ID: 24102305)
  */
@@ -54,10 +48,10 @@ public class RoundRobinScheduler {
             carThread.start();
         }
 
-        // Start optional Weather Update Thread if bonus extensions are enabled
+        // Start optional Weather Update Thread if bonus features are enabled
         if (config.isBonusFeaturesEnabled()) {
             long weatherInterval = Math.max(250L, config.getTotalQuantumMillis() * 2 + 100L);
-            WeatherThread weatherTask = new WeatherThread(raceState, weatherInterval, baseSeed ^ 0x5DEECE66DL);
+            WeatherThread weatherTask = new WeatherThread(raceState, weatherInterval, baseSeed + 500L);
             weatherThread = new Thread(weatherTask, "WeatherUpdateThread");
             weatherThread.start();
         }
@@ -77,7 +71,7 @@ public class RoundRobinScheduler {
                     if (result == SharedRaceState.TurnGrantResult.RACE_OVER) {
                         break;
                     } else if (result == SharedRaceState.TurnGrantResult.GRANTED) {
-                        // Block scheduler (without busy waiting) until car yields after 1 time quantum
+                        // Wait until the active car finishes its time quantum
                         raceState.waitForTurnCompletion();
                     }
                     // If SKIPPED_FINISHED, immediately move to next car in cyclic order

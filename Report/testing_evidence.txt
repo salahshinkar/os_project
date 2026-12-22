@@ -1,0 +1,40 @@
+﻿================================================================================
+          AUTOMATED VERIFICATION SUITE - CSE233 TESTING REQUIREMENTS            
+================================================================================
+
+[Test Case 1] Normal Race (Cyclic Turn Order with 3 Cars)
+  Observed Turn Sequence : [1, 2, 3, 1, 2, 3, 1, 2, 3]
+  Expected Cyclic Order  : [1, 2, 3, 1, 2, 3, 1, 2, 3]
+  Result                 : PASS
+
+[Test Case 2] Different Time Quantum (Quantum = 1 step vs Quantum = 3 steps)
+  Quantum = 1 step  -> Progress/Turn: 5.0 units | Turns needed per car: 6
+  Quantum = 3 steps -> Progress/Turn: 15.0 units | Turns needed per car: 2
+  Result            : PASS
+
+[Test Case 3] Car Finishes Early (Skipped in Subsequent Cycles)
+  Granted Turn History : [1, 2, 3, 2, 3, 2, 3]
+  Car #1 (FastJet) turns: 1 | Car #2 turns: 3 (Car #1 skipped after Cycle 1)
+  Result               : PASS
+
+[Test Case 4] Simultaneous Access & Synchronization Safety (5 Cars + Weather Thread)
+  Concurrent Threads Active  : 5 Car Threads + 1 WeatherUpdateThread + 1 Main Scheduler
+  Turn Exclusivity Violations: 0
+  All Shared Positions Valid : true
+  Result                     : PASS
+
+[Test Case 5] Race Termination (Stops Scheduling When All Cars Finish & On Stop Signal)
+  Natural Completion Terminated Cleanly : true (Total turns: 3)
+  Early Stop Signal Terminated Cleanly  : true
+  Result                                : PASS
+
+[Test Case 6] Thread Cleanup (All Car & Weather Threads Joined and TERMINATED)
+  CarThread-1        -> State: TERMINATED   | isAlive: false
+  CarThread-2        -> State: TERMINATED   | isAlive: false
+  CarThread-3        -> State: TERMINATED   | isAlive: false
+  CarThread-4        -> State: TERMINATED   | isAlive: false
+  WeatherUpdateThread -> State: TERMINATED   | isAlive: false
+  Result             : PASS
+================================================================================
+ TEST SUMMARY: 6 / 6 TEST CASES PASSED
+================================================================================

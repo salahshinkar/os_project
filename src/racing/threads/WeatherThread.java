@@ -5,9 +5,7 @@ import racing.sync.SharedRaceState;
 import java.util.Random;
 
 /**
- * Separate background thread (Bonus Feature) that periodically changes dynamic weather
- * conditions (CLEAR, RAIN, FOG) and notifies shared race state safely using the mutex
- * and condition variable.
+ * Background thread (bonus) that periodically switches weather between CLEAR, RAIN, and FOG.
  *
  * @author Salah Saber (ID: 24102100)
  */

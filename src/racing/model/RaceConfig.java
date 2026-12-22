@@ -5,13 +5,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Holds immutable race setup parameters.
- *
- * Time Quantum Measurement Definition:
- * The time quantum is measured in discrete Simulation Steps (1 step = stepDelayMs milliseconds).
- * During one granted Round-Robin turn, a car executes for {@code timeQuantum} simulation steps.
- * In each simulation step, the car advances by its effective speed (in distance units/step)
- * and sleeps for {@code stepDelayMs} ms to simulate CPU/track execution time.
+ * Race configuration parameters.
+ * The time quantum is measured in simulation steps (1 step = stepDelayMs ms).
+ * During each turn, the active car runs up to timeQuantum steps.
  *
  * @author Ahmed Abdalwahed (ID: 24102305)
  */
